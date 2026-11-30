@@ -116,6 +116,11 @@ public class AppointmentService {
         return appointmentRepository.findById(id);
     }
 
+    @Transactional(readOnly = true)
+    public List<Appointment> findAllAppointments() {
+        return appointmentRepository.findAll();
+    }
+
     /**
      * Get all appointments for a specific patient.
      */

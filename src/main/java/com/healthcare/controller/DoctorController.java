@@ -21,6 +21,14 @@ public class DoctorController {
         this.doctorService = doctorService;
     }
 
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<DoctorDTO.Response> registerDoctor(
+            @Valid @RequestBody DoctorDTO.RegisterRequest request) {
+        Doctor createdDoctor = doctorService.registerDoctor(request);
+        return new ResponseEntity<>(DoctorDTO.Response.fromEntity(createdDoctor), HttpStatus.CREATED);
+    }
+
     @PostMapping("/user/{userId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<DoctorDTO.Response> createDoctorProfile(

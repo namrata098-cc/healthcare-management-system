@@ -68,13 +68,16 @@
                     </div>
                 </div>
 
+                <!-- Alert Box -->
+                <div id="adminAlert" class="alert" style="display: none; margin-bottom: 1.5rem;"></div>
+
                 <!-- Stats Overview Grid -->
                 <section class="stats-grid">
                     <div class="stat-card">
                         <div class="stat-icon blue">👨‍⚕️</div>
                         <div class="stat-data">
                             <h4>Total Doctors</h4>
-                            <div class="value" th:text="${totalDoctors}">0</div>
+                            <div class="value" id="doctorCountStat" th:text="${totalDoctors}">0</div>
                         </div>
                     </div>
 
@@ -103,55 +106,265 @@
                     </div>
                 </section>
 
-                <!-- Management Operations Card -->
-                <section class="card">
+                <!-- Section 1: Doctor Management & Add Doctor Form -->
+                <section class="card" id="doctors">
                     <div class="card-header">
-                        <h3><span>⚙️</span> Quick Management Operations</h3>
-                    </div>
-                    <div class="card-body">
-                        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                            <button type="button" class="btn btn-outline">Manage Doctors</button>
-                            <button type="button" class="btn btn-outline">Manage Patients</button>
-                            <button type="button" class="btn btn-outline">Manage Appointments</button>
-                            <button type="button" class="btn btn-outline">Manage Users</button>
-                            <button type="button" class="btn btn-outline">View Feedback</button>
-                            <button type="button" class="btn btn-outline">Settings</button>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- Recent Appointments Card -->
-                <section class="card" id="appointments">
-                    <div class="card-header">
-                        <h3><span>📅</span> Recent Appointments</h3>
-                        <span class="badge badge-info">Overview</span>
+                        <h3><span>👨‍⚕️</span> Doctor Management</h3>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="toggleDoctorForm()">+ Add New Doctor</button>
                     </div>
 
-                    <div class="card-body p-0">
+                    <!-- Collapsible Inline Form -->
+                    <div id="doctorFormContainer" style="display: none; padding: 1.5rem; background-color: var(--primary-light); border-bottom: 1px solid var(--border);">
+                        <h4 style="margin-bottom: 1rem; color: var(--primary-hover);">Create Doctor Login &amp; Profile</h4>
+                        <form id="addDoctorForm" onsubmit="submitDoctor(event)">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="form-label" for="docFullName">Full Name *</label>
+                                    <input type="text" id="docFullName" class="form-control" required placeholder="Dr. Jane Smith">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="docEmail">Email Address *</label>
+                                    <input type="email" id="docEmail" class="form-control" required placeholder="dr.smith@healthcare.com">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="docPassword">Temporary Password * (min 8 chars)</label>
+                                    <input type="password" id="docPassword" class="form-control" minlength="8" required placeholder="••••••••">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="docPhone">Phone Number</label>
+                                    <input type="tel" id="docPhone" class="form-control" placeholder="e.g. 555-0144">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="docSpecialization">Specialization *</label>
+                                    <input type="text" id="docSpecialization" class="form-control" required placeholder="e.g. Cardiology, Neurology">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="docQualification">Qualification *</label>
+                                    <input type="text" id="docQualification" class="form-control" required placeholder="e.g. MBBS, MD, FACS">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="docExperience">Experience (Years)</label>
+                                    <input type="number" id="docExperience" class="form-control" min="0" max="60" placeholder="e.g. 10">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="docFee">Consultation Fee ($)</label>
+                                    <input type="number" id="docFee" class="form-control" step="0.01" min="1" placeholder="e.g. 150.00">
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 0.75rem; margin-top: 1rem;">
+                                <button type="submit" id="btnSubmitDoctor" class="btn btn-primary">Create Doctor Account</button>
+                                <button type="button" class="btn btn-outline" onclick="toggleDoctorForm()">Cancel</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card-body p-0" id="doctorTableContainer" th:if="${not #lists.isEmpty(doctors)}">
                         <div class="table-responsive">
                             <table class="data-table">
                                 <thead>
                                     <tr>
-                                        <th>Patient</th>
-                                        <th>Doctor</th>
-                                        <th>Date</th>
-                                        <th>Time</th>
+                                        <th>Doctor Name</th>
+                                        <th>Email</th>
+                                        <th>Specialization</th>
+                                        <th>Qualification</th>
+                                        <th>Experience</th>
+                                        <th>Fee</th>
                                         <th>Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr>
-                                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2.5rem 1rem;">
-                                            No appointments yet.
+                                    <tr th:each="d : ${doctors}">
+                                        <td style="font-weight: 600; color: var(--dark);" th:text="${d.userFullName}">Dr. Name</td>
+                                        <td th:text="${d.userEmail}">email@hospital.com</td>
+                                        <td th:text="${d.specialization}">Cardiology</td>
+                                        <td th:text="${d.qualification}">MD</td>
+                                        <td th:text="${d.experienceYears != null ? d.experienceYears + ' yrs' : '-'}">5 yrs</td>
+                                        <td th:text="${d.consultationFee != null ? '$' + #numbers.formatDecimal(d.consultationFee, 1, 2) : '-'}">$150.00</td>
+                                        <td>
+                                            <span class="badge" th:classappend="${d.available ? 'badge-success' : 'badge-secondary'}"
+                                                  th:text="${d.available ? 'Available' : 'Unavailable'}">Available</span>
                                         </td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
                     </div>
+
+                    <div class="empty-state" id="doctorEmptyState" th:if="${#lists.isEmpty(doctors)}">
+                        <div class="empty-state-icon">👨‍⚕️</div>
+                        <h4>No doctors registered in the system</h4>
+                        <p>Click "+ Add New Doctor" above to provision a physician account with login credentials and clinical specialization.</p>
+                    </div>
+                </section>
+
+                <!-- Section 2: Patient Directory -->
+                <section class="card" id="patients">
+                    <div class="card-header">
+                        <h3><span>👥</span> Patient Directory</h3>
+                        <span class="badge badge-info" th:text="${totalPatients} + ' Patients'">0 Patients</span>
+                    </div>
+
+                    <div class="card-body p-0" th:if="${not #lists.isEmpty(patients)}">
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Email</th>
+                                        <th>Phone</th>
+                                        <th>Gender</th>
+                                        <th>Date of Birth</th>
+                                        <th>Allergies</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="p : ${patients}">
+                                        <td style="font-weight: 600; color: var(--dark);" th:text="${p.user != null ? p.user.fullName : 'Patient #' + p.id}">John Doe</td>
+                                        <td th:text="${p.user != null ? p.user.email : '-'}">patient@healthcare.com</td>
+                                        <td th:text="${p.user != null ? p.user.phoneNumber : '-'}">555-0100</td>
+                                        <td th:text="${p.gender != null ? p.gender : '-'}">MALE</td>
+                                        <td th:text="${p.dateOfBirth != null ? p.dateOfBirth : '-'}">1990-01-01</td>
+                                        <td th:text="${p.allergies != null ? p.allergies : 'None'}">None</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(patients)}">
+                        <div class="empty-state-icon">👥</div>
+                        <h4>No patients registered yet</h4>
+                        <p>Patients who register via the Patient Portal will appear here.</p>
+                    </div>
+                </section>
+
+                <!-- Section 3: Recent Appointments Card -->
+                <section class="card" id="appointments">
+                    <div class="card-header">
+                        <h3><span>📅</span> Appointments Overview</h3>
+                        <span class="badge badge-teal" th:text="${totalAppointments} + ' Total'">0 Total</span>
+                    </div>
+
+                    <div class="card-body p-0" th:if="${not #lists.isEmpty(appointments)}">
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Patient</th>
+                                        <th>Doctor</th>
+                                        <th>Date &amp; Time</th>
+                                        <th>Reason / Type</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="a : ${appointments}">
+                                        <td style="font-weight: 600;" th:text="${a.patient != null && a.patient.user != null ? a.patient.user.fullName : 'Patient #' + (a.patient != null ? a.patient.id : '-')}">Alice</td>
+                                        <td th:text="${a.doctor != null && a.doctor.user != null ? a.doctor.user.fullName : 'Dr. #' + (a.doctor != null ? a.doctor.id : '-')}">Dr. House</td>
+                                        <td th:text="${#temporals.format(a.appointmentDateTime, 'yyyy-MM-dd HH:mm')}">2026-12-01 10:00</td>
+                                        <td>
+                                            <span th:text="${a.reason != null ? a.reason : 'Consultation'}">Consultation</span>
+                                            <span th:if="${a.followUp}" class="badge badge-teal" style="margin-left: 0.35rem;">Follow-up</span>
+                                        </td>
+                                        <td>
+                                            <span class="badge"
+                                                  th:classappend="${a.status.name() == 'CONFIRMED' ? 'badge-success' : (a.status.name() == 'PENDING' ? 'badge-amber' : (a.status.name() == 'COMPLETED' ? 'badge-teal' : 'badge-danger'))}"
+                                                  th:text="${a.status}">PENDING</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(appointments)}">
+                        <div class="empty-state-icon">📅</div>
+                        <h4>No appointments booked yet</h4>
+                        <p>Appointments scheduled by patients and practitioners will be listed here.</p>
+                    </div>
                 </section>
             </main>
         </div>
     </div>
+
+    <!-- CSRF Token Meta/Inputs for AJAX -->
+    <input type="hidden" id="csrfToken" th:if="${_csrf != null}" th:value="${_csrf.token}" />
+    <input type="hidden" id="csrfHeader" th:if="${_csrf != null}" th:value="${_csrf.headerName}" />
+
+    <script>
+        function toggleDoctorForm() {
+            const container = document.getElementById('doctorFormContainer');
+            if (container.style.display === 'none' || container.style.display === '') {
+                container.style.display = 'block';
+                document.getElementById('docFullName').focus();
+            } else {
+                container.style.display = 'none';
+                document.getElementById('addDoctorForm').reset();
+            }
+        }
+
+        async function submitDoctor(event) {
+            event.preventDefault();
+            const alertBox = document.getElementById('adminAlert');
+            const btnSubmit = document.getElementById('btnSubmitDoctor');
+
+            alertBox.style.display = 'none';
+
+            const payload = {
+                fullName: document.getElementById('docFullName').value.trim(),
+                email: document.getElementById('docEmail').value.trim(),
+                password: document.getElementById('docPassword').value,
+                phoneNumber: document.getElementById('docPhone').value.trim() || null,
+                specialization: document.getElementById('docSpecialization').value.trim(),
+                qualification: document.getElementById('docQualification').value.trim(),
+                experienceYears: document.getElementById('docExperience').value ? parseInt(document.getElementById('docExperience').value, 10) : null,
+                consultationFee: document.getElementById('docFee').value ? parseFloat(document.getElementById('docFee').value) : null,
+                available: true
+            };
+
+            const csrfTokenElem = document.getElementById('csrfToken');
+            const csrfHeaderElem = document.getElementById('csrfHeader');
+            const headers = { 'Content-Type': 'application/json' };
+            if (csrfTokenElem && csrfHeaderElem) {
+                headers[csrfHeaderElem.value] = csrfTokenElem.value;
+            }
+
+            btnSubmit.disabled = true;
+            btnSubmit.innerText = 'Creating Doctor...';
+
+            try {
+                const response = await fetch('/api/doctors', {
+                    method: 'POST',
+                    headers: headers,
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.status === 201) {
+                    alertBox.className = 'alert alert-success';
+                    alertBox.innerText = 'Doctor ' + payload.fullName + ' created successfully! Refreshing dashboard...';
+                    alertBox.style.display = 'block';
+                    document.getElementById('addDoctorForm').reset();
+                    toggleDoctorForm();
+                    setTimeout(() => { window.location.reload(); }, 1000);
+                } else {
+                    const data = await response.json();
+                    let errMsg = data.message || 'Failed to create doctor account.';
+                    if (data.fieldErrors) {
+                        errMsg = Object.values(data.fieldErrors).join(', ');
+                    }
+                    alertBox.className = 'alert alert-error';
+                    alertBox.innerText = errMsg;
+                    alertBox.style.display = 'block';
+                }
+            } catch (err) {
+                alertBox.className = 'alert alert-error';
+                alertBox.innerText = 'Network error: ' + err.message;
+                alertBox.style.display = 'block';
+            } finally {
+                btnSubmit.disabled = false;
+                btnSubmit.innerText = 'Create Doctor Account';
+            }
+        }
+    </script>
 </body>
 </html>

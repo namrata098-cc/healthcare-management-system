@@ -1,7 +1,9 @@
 package com.healthcare.service;
 
+import com.healthcare.dto.DoctorDTO;
 import com.healthcare.entity.Doctor;
 import com.healthcare.entity.User;
+import com.healthcare.entity.User.Role;
 import com.healthcare.repository.DoctorRepository;
 import com.healthcare.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -22,15 +24,42 @@ public class DoctorService {
 
     private final DoctorRepository doctorRepository;
     private final UserRepository userRepository;
+    private final UserService userService;
 
-    public DoctorService(DoctorRepository doctorRepository, UserRepository userRepository) {
+    public DoctorService(DoctorRepository doctorRepository, UserRepository userRepository, UserService userService) {
         this.doctorRepository = doctorRepository;
         this.userRepository = userRepository;
+        this.userService = userService;
     }
 
     // ---------------------------------------------------------------
     // Create
     // ---------------------------------------------------------------
+
+    /**
+     * Create a doctor user account and linked doctor profile together in one atomic transaction.
+     * Enforces that only ADMIN can register a doctor (checked via UserService).
+     *
+     * @param request the registration request containing user credentials and doctor profile info
+     * @return the saved Doctor entity
+     */
+    public Doctor registerDoctor(DoctorDTO.RegisterRequest request) {
+        // 1. Build and register User with role DOCTOR
+        User user = new User(request.getFullName(), request.getEmail(), request.getPassword(), Role.DOCTOR);
+        user.setPhoneNumber(request.getPhoneNumber());
+        User savedUser = userService.registerUser(user);
+
+        // 2. Build and save Doctor profile
+        Doctor doctor = new Doctor();
+        doctor.setUser(savedUser);
+        doctor.setSpecialization(request.getSpecialization());
+        doctor.setQualification(request.getQualification());
+        doctor.setExperienceYears(request.getExperienceYears());
+        doctor.setConsultationFee(request.getConsultationFee());
+        doctor.setAvailable(request.isAvailable());
+
+        return doctorRepository.save(doctor);
+    }
 
     /**
      * Create a doctor profile for an existing user.

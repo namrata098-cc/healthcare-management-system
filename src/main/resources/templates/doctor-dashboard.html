@@ -21,11 +21,11 @@
                 </a>
                 <a href="#schedule" class="nav-link">
                     <span>📅</span>
-                    <span>My Schedule</span>
+                    <span>Today's Schedule</span>
                 </a>
-                <a href="#patients" class="nav-link">
-                    <span>👥</span>
-                    <span>Patient Records</span>
+                <a href="#allAppointments" class="nav-link">
+                    <span>📋</span>
+                    <span>All Consultations</span>
                 </a>
             </nav>
             <div class="sidebar-footer">
@@ -40,9 +40,9 @@
             <header class="topbar">
                 <h1 class="topbar-title">Healthcare Management System</h1>
                 <div class="topbar-actions">
-                    <span class="user-pill">
+                    <span class="user-pill" th:if="${currentUser != null}">
                         <span class="user-dot"></span>
-                        <span>Doctor</span>
+                        <span th:text="${currentUser.fullName} + ' (' + ${doctor != null ? doctor.specialization : 'Doctor'} + ')'">Dr. Jane Doe</span>
                     </span>
                     <form th:action="@{/logout}" action="/logout" method="post" style="display:inline;">
                         <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
@@ -55,8 +55,9 @@
                 <!-- Page Banner -->
                 <div class="page-banner">
                     <div class="banner-text">
-                        <h2>Doctor Dashboard</h2>
-                        <p>Welcome, Doctor. View and manage your consultation schedule, patient clinical notes, and prescription history.</p>
+                        <h2 th:text="'Welcome, ' + (${currentUser != null ? currentUser.fullName : 'Doctor'})">Doctor Dashboard</h2>
+                        <p th:if="${doctor != null}" th:text="'Specialization: ' + ${doctor.specialization} + ' | Qualification: ' + ${doctor.qualification} + ' | Consultation Fee: $' + ${doctor.consultationFee}">Practitioner details</p>
+                        <p th:unless="${doctor != null}">Welcome, Doctor. View and manage your consultation schedule, patient clinical notes, and prescription history.</p>
                     </div>
                 </div>
 
@@ -66,7 +67,7 @@
                         <div class="stat-icon blue">📅</div>
                         <div class="stat-data">
                             <h4>Today's Visits</h4>
-                            <div class="value">0</div>
+                            <div class="value" th:text="${todayVisitsCount != null ? todayVisitsCount : 0}">0</div>
                         </div>
                     </div>
 
@@ -74,7 +75,7 @@
                         <div class="stat-icon teal">👥</div>
                         <div class="stat-data">
                             <h4>Active Patients</h4>
-                            <div class="value">0</div>
+                            <div class="value" th:text="${activePatientsCount != null ? activePatientsCount : 0}">0</div>
                         </div>
                     </div>
 
@@ -82,7 +83,7 @@
                         <div class="stat-icon green">📝</div>
                         <div class="stat-data">
                             <h4>Clinical Records</h4>
-                            <div class="value">0</div>
+                            <div class="value" th:text="${clinicalRecordsCount != null ? clinicalRecordsCount : 0}">0</div>
                         </div>
                     </div>
                 </section>
@@ -91,10 +92,10 @@
                 <section class="card" id="schedule">
                     <div class="card-header">
                         <h3><span>📅</span> Today's Clinical Schedule</h3>
-                        <span class="badge badge-teal">Live Roster</span>
+                        <span class="badge badge-teal" th:text="${todayVisitsCount != null ? todayVisitsCount + ' Today' : '0 Today'}">Live Roster</span>
                     </div>
 
-                    <div class="card-body p-0">
+                    <div class="card-body p-0" th:if="${not #lists.isEmpty(todayVisits)}">
                         <div class="table-responsive">
                             <table class="data-table">
                                 <thead>
@@ -102,19 +103,78 @@
                                         <th>Time</th>
                                         <th>Patient Name</th>
                                         <th>Reason / Symptoms</th>
+                                        <th>Type</th>
                                         <th>Status</th>
-                                        <th style="text-align: right;">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr>
-                                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2.5rem 1rem;">
-                                            No appointments scheduled for today.
+                                    <tr th:each="a : ${todayVisits}">
+                                        <td style="font-weight: 600;" th:text="${#temporals.format(a.appointmentDateTime, 'HH:mm')}">10:00</td>
+                                        <td th:text="${a.patient != null && a.patient.user != null ? a.patient.user.fullName : 'Patient #' + a.patient.id}">Alice</td>
+                                        <td th:text="${a.reason != null ? a.reason : 'General Consultation'}">Checkup</td>
+                                        <td>
+                                            <span th:if="${a.followUp}" class="badge badge-teal">Follow-up</span>
+                                            <span th:unless="${a.followUp}" class="badge badge-secondary">Standard</span>
+                                        </td>
+                                        <td>
+                                            <span class="badge"
+                                                  th:classappend="${a.status.name() == 'CONFIRMED' ? 'badge-success' : (a.status.name() == 'PENDING' ? 'badge-amber' : 'badge-secondary')}"
+                                                  th:text="${a.status}">CONFIRMED</span>
                                         </td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(todayVisits)}">
+                        <div class="empty-state-icon">📅</div>
+                        <h4>No appointments scheduled for today</h4>
+                        <p>Visits scheduled for today will automatically appear in your active daily roster.</p>
+                    </div>
+                </section>
+
+                <!-- All Assigned Appointments Card -->
+                <section class="card" id="allAppointments">
+                    <div class="card-header">
+                        <h3><span>📋</span> All Assigned Consultations</h3>
+                        <span class="badge badge-info" th:text="${appointments != null ? #lists.size(appointments) + ' Total' : '0 Total'}">0 Total</span>
+                    </div>
+
+                    <div class="card-body p-0" th:if="${not #lists.isEmpty(appointments)}">
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Date &amp; Time</th>
+                                        <th>Patient Name</th>
+                                        <th>Reason</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="a : ${appointments}">
+                                        <td style="font-weight: 600;" th:text="${#temporals.format(a.appointmentDateTime, 'yyyy-MM-dd HH:mm')}">2026-12-01 10:00</td>
+                                        <td th:text="${a.patient != null && a.patient.user != null ? a.patient.user.fullName : 'Patient #' + (a.patient != null ? a.patient.id : '-')}">Alice</td>
+                                        <td>
+                                            <span th:text="${a.reason != null ? a.reason : 'Consultation'}">Consultation</span>
+                                            <span th:if="${a.followUp}" class="badge badge-teal" style="margin-left: 0.35rem;">Follow-up</span>
+                                        </td>
+                                        <td>
+                                            <span class="badge"
+                                                  th:classappend="${a.status.name() == 'CONFIRMED' ? 'badge-success' : (a.status.name() == 'PENDING' ? 'badge-amber' : (a.status.name() == 'COMPLETED' ? 'badge-teal' : 'badge-danger'))}"
+                                                  th:text="${a.status}">PENDING</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(appointments)}">
+                        <div class="empty-state-icon">👨‍⚕️</div>
+                        <h4>No consultation history found</h4>
+                        <p>When patients book consultations with you, they will appear here.</p>
                     </div>
                 </section>
             </main>
