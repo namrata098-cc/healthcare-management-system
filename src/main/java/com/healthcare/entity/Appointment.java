@@ -39,6 +39,9 @@ public class Appointment {
     @Column(name = "notes", length = 1000)
     private String notes;
 
+    @Column(name = "follow_up", nullable = false)
+    private boolean followUp = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -89,6 +92,22 @@ public class Appointment {
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
+        if (!this.followUp && this.reason != null) {
+            String lower = this.reason.toLowerCase();
+            if (lower.contains("follow-up") || lower.contains("followup") || lower.contains("follow up")) {
+                this.followUp = true;
+            }
+        }
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        if (!this.followUp && this.reason != null) {
+            String lower = this.reason.toLowerCase();
+            if (lower.contains("follow-up") || lower.contains("followup") || lower.contains("follow up")) {
+                this.followUp = true;
+            }
+        }
     }
 
     // ---------------------------------------------------------------
@@ -102,6 +121,13 @@ public class Appointment {
         this.appointmentDateTime = appointmentDateTime;
         this.patient = patient;
         this.doctor = doctor;
+    }
+
+    public Appointment(LocalDateTime appointmentDateTime, Patient patient, Doctor doctor, boolean followUp) {
+        this.appointmentDateTime = appointmentDateTime;
+        this.patient = patient;
+        this.doctor = doctor;
+        this.followUp = followUp;
     }
 
     // ---------------------------------------------------------------
@@ -119,8 +145,19 @@ public class Appointment {
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
 
+    public boolean isFollowUp() { return followUp; }
+    public void setFollowUp(boolean followUp) { this.followUp = followUp; }
+
     public String getReason() { return reason; }
-    public void setReason(String reason) { this.reason = reason; }
+    public void setReason(String reason) {
+        this.reason = reason;
+        if (!this.followUp && reason != null) {
+            String lower = reason.toLowerCase();
+            if (lower.contains("follow-up") || lower.contains("followup") || lower.contains("follow up")) {
+                this.followUp = true;
+            }
+        }
+    }
 
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }

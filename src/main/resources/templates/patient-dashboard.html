@@ -1,20 +1,342 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Patient Dashboard - Healthcare Management System</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
 </head>
 <body>
-    <header>
-        <h1>Healthcare Management System</h1>
-        <form action="/logout" method="post">
-            <button type="submit">Logout</button>
-        </form>
-    </header>
-    <main>
-        <h2>Patient Dashboard</h2>
-        <p>Welcome to your Patient Portal.</p>
-    </main>
+    <div class="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">🏥</div>
+                <span>MediCare Plus</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="#overview" class="nav-link active">
+                    <span>📊</span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#medications" class="nav-link">
+                    <span>💊</span>
+                    <span>Medications</span>
+                </a>
+                <a href="#followups" class="nav-link">
+                    <span>📅</span>
+                    <span>Follow-ups</span>
+                </a>
+                <a href="#timeline" class="nav-link">
+                    <span>⏱</span>
+                    <span>Health Timeline</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <p style="margin: 0; font-weight: 500;">Smart Health Companion</p>
+                <small style="color: var(--text-light);">Secure Patient Portal v2.0</small>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="main-wrapper">
+            <!-- Topbar Header -->
+            <header class="topbar">
+                <h1 class="topbar-title">Healthcare Management System</h1>
+                <div class="topbar-actions">
+                    <span class="user-pill" th:if="${currentUser != null}">
+                        <span class="user-dot"></span>
+                        <span th:text="${currentUser.fullName} + ' (' + ${currentUser.email} + ')'">Patient Name</span>
+                    </span>
+                    <form th:action="@{/logout}" action="/logout" method="post" style="display:inline;">
+                        <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+                        <button type="submit" class="btn btn-outline btn-sm">Logout</button>
+                    </form>
+                </div>
+            </header>
+
+            <main class="content-container" id="overview">
+                <!-- Page Banner -->
+                <div class="page-banner">
+                    <div class="banner-text">
+                        <h2>Patient Dashboard</h2>
+                        <p>Welcome to your Patient Portal &amp; Smart Health Companion. Stay informed about your care, prescriptions, and follow-ups.</p>
+                    </div>
+                </div>
+
+                <!-- Alert Message Box -->
+                <div id="alertMessage" class="alert" style="display: none;"></div>
+
+                <!-- Stats Overview Grid -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon teal">💊</div>
+                        <div class="stat-data">
+                            <h4>Active Medications</h4>
+                            <div class="value" th:text="${medicationReminders != null ? #lists.size(medicationReminders) : 0}">0</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon blue">📅</div>
+                        <div class="stat-data">
+                            <h4>Upcoming Follow-ups</h4>
+                            <div class="value" th:text="${upcomingFollowUps != null ? #lists.size(upcomingFollowUps) : 0}">0</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon green">⏱</div>
+                        <div class="stat-data">
+                            <h4>Timeline Milestones</h4>
+                            <div class="value" th:text="${timelineEvents != null ? #lists.size(timelineEvents) : 0}">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 1: Medication Reminders -->
+                <section id="medications" class="card">
+                    <div class="card-header">
+                        <h3><span>💊</span> Medication Reminders</h3>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="toggleMedForm()">+ Add New Reminder</button>
+                    </div>
+
+                    <!-- Collapsible Inline Form -->
+                    <div id="medFormContainer" style="display: none; padding: 1.5rem; background-color: var(--primary-light); border-bottom: 1px solid var(--border);">
+                        <h4 style="margin-bottom: 1rem; color: var(--primary-hover);">Create New Medication Reminder</h4>
+                        <form id="medReminderForm" onsubmit="submitMedReminder(event)">
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label class="form-label" for="medName">Medication Name *</label>
+                                    <input type="text" id="medName" class="form-control" required placeholder="e.g. Amoxicillin, Lisinopril">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="dosage">Dosage *</label>
+                                    <input type="text" id="dosage" class="form-control" required placeholder="e.g. 500mg, 10ml">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="schedule">Schedule *</label>
+                                    <input type="text" id="schedule" class="form-control" required placeholder="e.g. Twice daily with meals">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="startDate">Start Date *</label>
+                                    <input type="date" id="startDate" class="form-control" required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label" for="endDate">End Date (optional)</label>
+                                    <input type="date" id="endDate" class="form-control">
+                                </div>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 1.25rem;">
+                                <label class="form-label" for="instructions">Special Instructions</label>
+                                <textarea id="instructions" class="form-control" rows="2" placeholder="e.g. Take with a full glass of water. Avoid taking before bedtime."></textarea>
+                            </div>
+                            <div style="display: flex; gap: 0.75rem;">
+                                <button type="submit" class="btn btn-primary">Save Medication</button>
+                                <button type="button" class="btn btn-outline" onclick="toggleMedForm()">Cancel</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="card-body p-0" th:if="${not #lists.isEmpty(medicationReminders)}">
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Medication</th>
+                                        <th>Dosage</th>
+                                        <th>Schedule</th>
+                                        <th>Start Date</th>
+                                        <th>End Date</th>
+                                        <th>Status</th>
+                                        <th style="text-align: right;">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="m : ${medicationReminders}">
+                                        <td style="font-weight: 600; color: var(--dark);" th:text="${m.medicationName}">Metformin</td>
+                                        <td th:text="${m.dosage}">500mg</td>
+                                        <td th:text="${m.schedule}">Twice daily</td>
+                                        <td th:text="${m.startDate}">2026-01-01</td>
+                                        <td th:text="${m.endDate != null ? m.endDate : 'Ongoing'}">Ongoing</td>
+                                        <td>
+                                            <span class="badge" th:classappend="${m.active ? 'badge-success' : 'badge-secondary'}"
+                                                  th:text="${m.active ? 'Active' : 'Inactive'}">Active</span>
+                                        </td>
+                                        <td style="text-align: right;">
+                                            <button type="button" class="btn btn-danger btn-sm" th:onclick="'deleteMedication(' + ${m.id} + ')'">Delete</button>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div class="empty-state" th:if="${#lists.isEmpty(medicationReminders)}">
+                        <div class="empty-state-icon">💊</div>
+                        <h4>No medication reminders active</h4>
+                        <p>Click "+ Add New Reminder" to schedule and track your prescriptions with dose and timing alerts.</p>
+                    </div>
+                </section>
+
+                <!-- Section 2: Upcoming Follow-up Appointments -->
+                <section id="followups" class="card">
+                    <div class="card-header">
+                        <h3><span>📅</span> Upcoming Follow-up Appointments</h3>
+                    </div>
+
+                    <div class="card-body p-0" th:if="${not #lists.isEmpty(upcomingFollowUps)}">
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Date &amp; Time</th>
+                                        <th>Doctor</th>
+                                        <th>Reason / Clinical Purpose</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="app : ${upcomingFollowUps}">
+                                        <td style="font-weight: 600;" th:text="${#temporals.format(app.appointmentDateTime, 'MMM dd, yyyy · HH:mm')}">Dec 01, 2026 · 10:00</td>
+                                        <td th:text="${app.doctor != null and app.doctor.user != null ? app.doctor.user.fullName : 'Consulting Doctor'}">Dr. Gregory House</td>
+                                        <td th:text="${app.reason != null ? app.reason : 'Follow-up Consultation'}">Diabetes management review</td>
+                                        <td>
+                                            <span class="badge"
+                                                  th:classappend="${app.status.name() == 'CONFIRMED' ? 'badge-success' : (app.status.name() == 'PENDING' ? 'badge-warning' : 'badge-secondary')}"
+                                                  th:text="${app.status}">CONFIRMED</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(upcomingFollowUps)}">
+                        <div class="empty-state-icon">📅</div>
+                        <h4>No upcoming follow-up appointments scheduled</h4>
+                        <p>When you or your physician schedule a review visit or clinical follow-up, it will be automatically highlighted here.</p>
+                    </div>
+                </section>
+
+                <!-- Section 3: Personal Health Timeline -->
+                <section id="timeline" class="card">
+                    <div class="card-header">
+                        <h3><span>⏱</span> Personal Health Timeline</h3>
+                        <span class="badge badge-teal">Chronological Feed</span>
+                    </div>
+
+                    <div class="card-body" th:if="${not #lists.isEmpty(timelineEvents)}">
+                        <div class="timeline">
+                            <div class="timeline-item" th:each="event : ${timelineEvents}">
+                                <div class="timeline-dot"
+                                     th:classappend="${event.eventType.name() == 'MEDICATION_START' ? 'med-start' : (event.eventType.name() == 'MEDICATION_END' ? 'med-end' : (event.eventType.name() == 'MEDICAL_RECORD' ? 'record' : 'app'))}"></div>
+                                <div class="timeline-box">
+                                    <div class="timeline-header">
+                                        <span class="badge"
+                                              th:classappend="${event.eventType.name() == 'APPOINTMENT' ? 'badge-info' : (event.eventType.name() == 'MEDICAL_RECORD' ? 'badge-success' : (event.eventType.name() == 'MEDICATION_START' ? 'badge-warning' : 'badge-secondary'))}"
+                                              th:text="${event.eventType}">EVENT</span>
+                                        <span class="timeline-time" th:text="${#temporals.format(event.eventDateTime, 'MMM dd, yyyy · HH:mm')}">Dec 01, 2026 · 10:00</span>
+                                    </div>
+                                    <div class="timeline-title" th:text="${event.title}">Clinical Consultation</div>
+                                    <div class="timeline-desc" th:text="${event.description}">Assessment details</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="empty-state" th:if="${#lists.isEmpty(timelineEvents)}">
+                        <div class="empty-state-icon">⏱</div>
+                        <h4>No health timeline events recorded yet</h4>
+                        <p>Your timeline automatically aggregates all clinical records, upcoming appointments, and medication milestones into a unified timeline.</p>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        const patientId = /*[[${patient != null ? patient.id : null}]]*/ null;
+
+        function toggleMedForm() {
+            const form = document.getElementById('medFormContainer');
+            if (form) {
+                form.style.display = (form.style.display === 'none' || form.style.display === '') ? 'block' : 'none';
+            }
+        }
+
+        function showAlert(msg, isSuccess) {
+            const box = document.getElementById('alertMessage');
+            if (box) {
+                box.className = 'alert ' + (isSuccess ? 'alert-success' : 'alert-error');
+                box.innerText = msg;
+                box.style.display = 'block';
+                setTimeout(() => { box.style.display = 'none'; }, 5000);
+            }
+        }
+
+        async function submitMedReminder(event) {
+            event.preventDefault();
+            if (!patientId) {
+                showAlert('Patient profile not linked. Cannot add reminders.', false);
+                return;
+            }
+
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value || null;
+
+            if (endDate && endDate < startDate) {
+                showAlert('End date cannot be before start date.', false);
+                return;
+            }
+
+            const payload = {
+                medicationName: document.getElementById('medName').value,
+                dosage: document.getElementById('dosage').value,
+                schedule: document.getElementById('schedule').value,
+                startDate: startDate,
+                endDate: endDate,
+                instructions: document.getElementById('instructions').value || null
+            };
+
+            try {
+                const response = await fetch('/api/medication-reminders/patient/' + patientId, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) {
+                    window.location.reload();
+                } else {
+                    const data = await response.json();
+                    showAlert(data.message || 'Failed to save medication reminder.', false);
+                }
+            } catch (err) {
+                showAlert('Network error: ' + err.message, false);
+            }
+        }
+
+        async function deleteMedication(id) {
+            if (!confirm('Are you sure you want to delete this medication reminder?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/medication-reminders/' + id, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    window.location.reload();
+                } else {
+                    showAlert('Failed to delete medication reminder.', false);
+                }
+            } catch (err) {
+                showAlert('Network error: ' + err.message, false);
+            }
+        }
+        /*]]>*/
+    </script>
 </body>
 </html>

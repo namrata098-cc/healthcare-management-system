@@ -59,6 +59,11 @@ public class AppointmentService {
      */
     public Appointment bookAppointment(Long patientId, Long doctorId,
                                        LocalDateTime appointmentDateTime, String reason) {
+        return bookAppointment(patientId, doctorId, appointmentDateTime, reason, false);
+    }
+
+    public Appointment bookAppointment(Long patientId, Long doctorId,
+                                       LocalDateTime appointmentDateTime, String reason, Boolean followUp) {
         // 1. Validate patient exists
         Patient patient = patientRepository.findById(patientId)
                 .orElseThrow(() -> new IllegalArgumentException(
@@ -92,6 +97,9 @@ public class AppointmentService {
         // 5. Build and save — status defaults to PENDING inside the entity
         Appointment appointment = new Appointment(appointmentDateTime, patient, doctor);
         appointment.setReason(reason);
+        if (Boolean.TRUE.equals(followUp)) {
+            appointment.setFollowUp(true);
+        }
 
         return appointmentRepository.save(appointment);
     }
@@ -131,6 +139,22 @@ public class AppointmentService {
     @Transactional(readOnly = true)
     public List<Appointment> findByPatientAndStatus(Long patientId, Status status) {
         return appointmentRepository.findByPatientIdAndStatus(patientId, status);
+    }
+
+    /**
+     * Get upcoming follow-up appointments for a specific patient.
+     * By default, returns active appointments (PENDING, CONFIRMED) scheduled in the future.
+     */
+    @Transactional(readOnly = true)
+    public List<Appointment> findUpcomingFollowUpsByPatient(Long patientId, Status status) {
+        LocalDateTime now = LocalDateTime.now();
+        List<Status> statuses;
+        if (status != null) {
+            statuses = List.of(status);
+        } else {
+            statuses = List.of(Status.PENDING, Status.CONFIRMED);
+        }
+        return appointmentRepository.findUpcomingFollowUps(patientId, now, statuses);
     }
 
     /**

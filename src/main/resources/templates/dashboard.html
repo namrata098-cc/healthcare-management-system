@@ -1,19 +1,29 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard - Healthcare Management System</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
 </head>
-<body>
+<body class="auth-page">
+    <div class="auth-card" style="text-align: center; max-width: 520px;">
+        <div class="brand-icon" style="margin: 0 auto 1rem auto; width: 48px; height: 48px; font-size: 1.5rem;">🏥</div>
+        <h1 style="font-size: 1.5rem; color: var(--dark); margin-bottom: 0.5rem;">Healthcare Management System</h1>
+        <h2 style="font-size: 1.15rem; color: var(--primary); margin-bottom: 1rem;">Dashboard</h2>
 
-    <h1>Healthcare Management System</h1>
-    <h2>Dashboard</h2>
+        <div class="alert alert-success" style="display: block; margin-bottom: 1.5rem;">
+            Login successful! Welcome to your dashboard.
+        </div>
 
-    <p>Login successful! Welcome to your dashboard.</p>
+        <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">
+            You are signed in to the Healthcare Portal. You can navigate to your personalized portal section or sign out.
+        </p>
 
-    <form action="/logout" method="post">
-        <button type="submit">Logout</button>
-    </form>
-
+        <form th:action="@{/logout}" action="/logout" method="post">
+            <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+            <button type="submit" class="btn btn-outline" style="width: 100%;">Logout</button>
+        </form>
+    </div>
 </body>
 </html>

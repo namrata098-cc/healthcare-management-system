@@ -24,6 +24,8 @@ public class AppointmentDTO {
         @Size(max = 500, message = "Reason must not exceed 500 characters")
         private String reason;
 
+        private Boolean followUp;
+
         public Long getPatientId() { return patientId; }
         public void setPatientId(Long patientId) { this.patientId = patientId; }
         public Long getDoctorId() { return doctorId; }
@@ -32,6 +34,8 @@ public class AppointmentDTO {
         public void setAppointmentDateTime(LocalDateTime appointmentDateTime) { this.appointmentDateTime = appointmentDateTime; }
         public String getReason() { return reason; }
         public void setReason(String reason) { this.reason = reason; }
+        public Boolean getFollowUp() { return followUp; }
+        public void setFollowUp(Boolean followUp) { this.followUp = followUp; }
     }
 
     public static class RescheduleRequest {
@@ -58,6 +62,7 @@ public class AppointmentDTO {
         private Status status;
         private String reason;
         private String notes;
+        private boolean followUp;
         private LocalDateTime createdAt;
 
         public static Response fromEntity(Appointment appointment) {
@@ -80,6 +85,7 @@ public class AppointmentDTO {
             res.setStatus(appointment.getStatus());
             res.setReason(appointment.getReason());
             res.setNotes(appointment.getNotes());
+            res.setFollowUp(appointment.isFollowUp());
             res.setCreatedAt(appointment.getCreatedAt());
             return res;
         }
@@ -102,6 +108,8 @@ public class AppointmentDTO {
         public void setReason(String reason) { this.reason = reason; }
         public String getNotes() { return notes; }
         public void setNotes(String notes) { this.notes = notes; }
+        public boolean isFollowUp() { return followUp; }
+        public void setFollowUp(boolean followUp) { this.followUp = followUp; }
         public LocalDateTime getCreatedAt() { return createdAt; }
         public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     }

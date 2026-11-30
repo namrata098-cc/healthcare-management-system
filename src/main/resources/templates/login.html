@@ -1,33 +1,157 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - Healthcare Management System</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
 </head>
-<body>
+<body class="auth-page">
 
-    <h1>Healthcare Management System</h1>
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="brand-icon">🏥</div>
+            <h1>Healthcare Management System</h1>
+            <p th:if="${signInOnly}">Sign in to access your healthcare portal</p>
+            <p th:unless="${signInOnly}">Access your healthcare portal or register a new patient account</p>
+        </div>
 
-    <h2>Login</h2>
+        <!-- Auth Navigation Tabs: registration tab hidden in sign-in-only mode -->
+        <div class="auth-tabs">
+            <button type="button" class="auth-tab active" id="tabLogin" onclick="showTab('login')">Sign In</button>
+            <button th:unless="${signInOnly}" type="button" class="auth-tab" id="tabRegister" onclick="showTab('register')">Register Patient</button>
+        </div>
 
-    <form action="/login" method="post">
-         <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <!-- Alert messages -->
+        <div th:if="${param.error}" class="alert alert-error" style="display: block;">
+            Invalid email or password. Please try again.
+        </div>
+        <div th:if="${param.logout}" class="alert alert-success" style="display: block;">
+            You have been logged out successfully.
+        </div>
+        <div id="authAlert" class="alert" style="display: none;"></div>
 
-        <label for="username">Email:</label>
-        <input type="text" id="username" name="username" required>
+        <!-- 1. Sign In Form (always visible) -->
+        <div id="loginSection">
+            <h2 style="font-size: 1.15rem; margin-bottom: 1rem; color: var(--dark);">Login</h2>
+            <form action="/login" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
 
-        <br><br>
+                <div class="form-group" style="margin-bottom: 1rem;">
+                    <label class="form-label" for="username">Email:</label>
+                    <input type="email" id="username" name="username" class="form-control" required placeholder="name@healthcare.com">
+                </div>
 
-        <label for="password">Password:</label>
-        <input type="password" id="password" name="password" required>
-        
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label class="form-label" for="password">Password:</label>
+                    <input type="password" id="password" name="password" class="form-control" required placeholder="••••••••">
+                </div>
 
-        <br><br>
+                <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.75rem;">Login</button>
+            </form>
+        </div>
 
-        <button type="submit">Login</button>
+        <!-- 2. Patient Registration Form — hidden in sign-in-only mode -->
+        <div id="registerSection" style="display: none;" th:unless="${signInOnly}">
+            <h2 style="font-size: 1.15rem; margin-bottom: 1rem; color: var(--dark);">Create Patient Account</h2>
+            <form id="registerForm" onsubmit="handleRegistration(event)">
+                <div class="form-group" style="margin-bottom: 0.85rem;">
+                    <label class="form-label" for="regFullName">Full Name *</label>
+                    <input type="text" id="regFullName" class="form-control" required placeholder="John Doe">
+                </div>
 
-    </form>
+                <div class="form-group" style="margin-bottom: 0.85rem;">
+                    <label class="form-label" for="regEmail">Email Address *</label>
+                    <input type="email" id="regEmail" class="form-control" required placeholder="patient@healthcare.com">
+                </div>
 
+                <div class="form-group" style="margin-bottom: 0.85rem;">
+                    <label class="form-label" for="regPassword">Password * (minimum 8 characters)</label>
+                    <input type="password" id="regPassword" class="form-control" minlength="8" required placeholder="••••••••">
+                </div>
+
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                    <label class="form-label" for="regPhone">Phone Number</label>
+                    <input type="tel" id="regPhone" class="form-control" placeholder="e.g. 555-0199">
+                </div>
+
+                <button type="submit" id="btnRegisterSubmit" class="btn btn-secondary" style="width: 100%; padding: 0.75rem;">Create Account</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function showTab(tab) {
+            const loginSec = document.getElementById('loginSection');
+            const regSec = document.getElementById('registerSection');
+            const tabLog = document.getElementById('tabLogin');
+            const tabReg = document.getElementById('tabRegister');
+            const alertBox = document.getElementById('authAlert');
+
+            if (alertBox) alertBox.style.display = 'none';
+
+            if (tab === 'register') {
+                loginSec.style.display = 'none';
+                if (regSec) regSec.style.display = 'block';
+                tabLog.classList.remove('active');
+                if (tabReg) tabReg.classList.add('active');
+            } else {
+                loginSec.style.display = 'block';
+                if (regSec) regSec.style.display = 'none';
+                tabLog.classList.add('active');
+                if (tabReg) tabReg.classList.remove('active');
+            }
+        }
+
+        async function handleRegistration(event) {
+            event.preventDefault();
+            const alertBox = document.getElementById('authAlert');
+            const btnSubmit = document.getElementById('btnRegisterSubmit');
+
+            const payload = {
+                fullName: document.getElementById('regFullName').value.trim(),
+                email: document.getElementById('regEmail').value.trim(),
+                password: document.getElementById('regPassword').value,
+                phoneNumber: document.getElementById('regPhone').value.trim() || null,
+                role: "PATIENT"
+            };
+
+            btnSubmit.disabled = true;
+            btnSubmit.innerText = 'Creating account...';
+
+            try {
+                const response = await fetch('/api/users', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.status === 201) {
+                    alertBox.className = 'alert alert-success';
+                    alertBox.innerText = 'Account successfully created! You can now sign in.';
+                    alertBox.style.display = 'block';
+                    document.getElementById('registerForm').reset();
+                    showTab('login');
+                    document.getElementById('username').value = payload.email;
+                } else {
+                    const data = await response.json();
+                    let errMsg = data.message || 'Registration failed. Please check your information.';
+                    if (data.fieldErrors) {
+                        errMsg = Object.values(data.fieldErrors).join(', ');
+                    }
+                    alertBox.className = 'alert alert-error';
+                    alertBox.innerText = errMsg;
+                    alertBox.style.display = 'block';
+                }
+            } catch (err) {
+                alertBox.className = 'alert alert-error';
+                alertBox.innerText = 'Network error: ' + err.message;
+                alertBox.style.display = 'block';
+            } finally {
+                btnSubmit.disabled = false;
+                btnSubmit.innerText = 'Create Account';
+            }
+        }
+    </script>
 </body>
 </html>

@@ -32,7 +32,8 @@ public class AppointmentController {
                 request.getPatientId(),
                 request.getDoctorId(),
                 request.getAppointmentDateTime(),
-                request.getReason()
+                request.getReason(),
+                request.getFollowUp()
         );
 
         return new ResponseEntity<>(AppointmentDTO.Response.fromEntity(appointment), HttpStatus.CREATED);
@@ -61,6 +62,16 @@ public class AppointmentController {
         }
 
         return ResponseEntity.ok(appointments.stream().map(AppointmentDTO.Response::fromEntity).toList());
+    }
+
+    @GetMapping({"/patient/{patientId}/follow-ups", "/patient/{patientId}/upcoming-follow-ups"})
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isPatientOwner(#patientId, authentication)")
+    public ResponseEntity<List<AppointmentDTO.Response>> getUpcomingFollowUps(
+            @PathVariable Long patientId,
+            @RequestParam(required = false) Status status) {
+
+        List<Appointment> followUps = appointmentService.findUpcomingFollowUpsByPatient(patientId, status);
+        return ResponseEntity.ok(followUps.stream().map(AppointmentDTO.Response::fromEntity).toList());
     }
 
     @GetMapping("/doctor/{doctorId}")

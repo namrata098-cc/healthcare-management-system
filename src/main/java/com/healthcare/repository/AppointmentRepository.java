@@ -3,6 +3,8 @@ package com.healthcare.repository;
 import com.healthcare.entity.Appointment;
 import com.healthcare.entity.Appointment.Status;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -71,4 +73,17 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
      * Check if a patient has an active appointment at a specific date/time excluding a specific appointment (for rescheduling).
      */
     boolean existsByPatientIdAndAppointmentDateTimeAndStatusInAndIdNot(Long patientId, LocalDateTime dateTime, List<Status> statuses, Long id);
+
+    /**
+     * Find upcoming follow-up appointments for a patient.
+     */
+    @Query("SELECT a FROM Appointment a WHERE a.patient.id = :patientId " +
+           "AND (a.followUp = true OR (a.reason IS NOT NULL AND (LOWER(a.reason) LIKE '%follow-up%' OR LOWER(a.reason) LIKE '%followup%' OR LOWER(a.reason) LIKE '%follow up%'))) " +
+           "AND a.appointmentDateTime > :now " +
+           "AND a.status IN :statuses " +
+           "ORDER BY a.appointmentDateTime ASC")
+    List<Appointment> findUpcomingFollowUps(
+            @Param("patientId") Long patientId,
+            @Param("now") LocalDateTime now,
+            @Param("statuses") List<Status> statuses);
 }
