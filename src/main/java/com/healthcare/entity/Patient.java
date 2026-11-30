@@ -70,6 +70,12 @@ public class Patient {
     @OneToMany(mappedBy = "patient", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<MedicalRecord> medicalRecords = new ArrayList<>();
 
+    /**
+     * One Patient can have many MedicationReminders.
+     */
+    @OneToMany(mappedBy = "patient", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private List<MedicationReminder> medicationReminders = new ArrayList<>();
+
     // ---------------------------------------------------------------
     // Enum
     // ---------------------------------------------------------------
@@ -119,4 +125,7 @@ public class Patient {
 
     public List<MedicalRecord> getMedicalRecords() { return medicalRecords; }
     public void setMedicalRecords(List<MedicalRecord> medicalRecords) { this.medicalRecords = medicalRecords; }
+
+    public List<MedicationReminder> getMedicationReminders() { return medicationReminders; }
+    public void setMedicationReminders(List<MedicationReminder> medicationReminders) { this.medicationReminders = medicationReminders; }
 }

@@ -141,4 +141,36 @@ class AppointmentServiceReliabilityTests {
         assertThrows(IllegalStateException.class, () ->
                 appointmentService.rescheduleAppointment(app2.getId(), time1, "Trying to overlap"));
     }
+
+    @Test
+    void testPastDateAppointmentRejected() {
+        LocalDateTime pastTime = LocalDateTime.now().minusDays(1);
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                appointmentService.bookAppointment(patient1.getId(), doctor1.getId(), pastTime, "Past visit"));
+        assertTrue(ex.getMessage().contains("future"));
+    }
+
+    @Test
+    void testSuccessfulRescheduleAndCancellation() {
+        LocalDateTime initialTime = LocalDateTime.now().plusDays(7).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime newTime = LocalDateTime.now().plusDays(8).withHour(15).withMinute(0).withSecond(0).withNano(0);
+
+        Appointment app = appointmentService.bookAppointment(patient1.getId(), doctor1.getId(), initialTime, "Initial");
+        Appointment rescheduled = appointmentService.rescheduleAppointment(app.getId(), newTime, "Moved to next day");
+        assertEquals(newTime, rescheduled.getAppointmentDateTime());
+        assertEquals("Moved to next day", rescheduled.getNotes());
+
+        Appointment cancelled = appointmentService.cancelAppointment(rescheduled.getId());
+        assertEquals(Status.CANCELLED, cancelled.getStatus());
+    }
+
+    @Test
+    void testReschedulePastDateRejected() {
+        LocalDateTime initialTime = LocalDateTime.now().plusDays(7).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        Appointment app = appointmentService.bookAppointment(patient1.getId(), doctor1.getId(), initialTime, "Initial");
+
+        LocalDateTime pastTime = LocalDateTime.now().minusHours(2);
+        assertThrows(IllegalArgumentException.class, () ->
+                appointmentService.rescheduleAppointment(app.getId(), pastTime, "Invalid past reschedule"));
+    }
 }

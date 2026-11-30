@@ -4,12 +4,14 @@ import com.healthcare.entity.Appointment;
 import com.healthcare.entity.Doctor;
 import com.healthcare.entity.Feedback;
 import com.healthcare.entity.MedicalRecord;
+import com.healthcare.entity.MedicationReminder;
 import com.healthcare.entity.Patient;
 import com.healthcare.entity.User;
 import com.healthcare.repository.AppointmentRepository;
 import com.healthcare.repository.DoctorRepository;
 import com.healthcare.repository.FeedbackRepository;
 import com.healthcare.repository.MedicalRecordRepository;
+import com.healthcare.repository.MedicationReminderRepository;
 import com.healthcare.repository.PatientRepository;
 import com.healthcare.repository.UserRepository;
 import org.springframework.security.core.Authentication;
@@ -30,19 +32,22 @@ public class SecurityService {
     private final AppointmentRepository appointmentRepository;
     private final MedicalRecordRepository medicalRecordRepository;
     private final FeedbackRepository feedbackRepository;
+    private final MedicationReminderRepository medicationReminderRepository;
 
     public SecurityService(UserRepository userRepository,
                            PatientRepository patientRepository,
                            DoctorRepository doctorRepository,
                            AppointmentRepository appointmentRepository,
                            MedicalRecordRepository medicalRecordRepository,
-                           FeedbackRepository feedbackRepository) {
+                           FeedbackRepository feedbackRepository,
+                           MedicationReminderRepository medicationReminderRepository) {
         this.userRepository = userRepository;
         this.patientRepository = patientRepository;
         this.doctorRepository = doctorRepository;
         this.appointmentRepository = appointmentRepository;
         this.medicalRecordRepository = medicalRecordRepository;
         this.feedbackRepository = feedbackRepository;
+        this.medicationReminderRepository = medicationReminderRepository;
     }
 
     public boolean isCurrentUser(Long userId, Authentication auth) {
@@ -145,6 +150,17 @@ public class SecurityService {
         }
         return feedbackRepository.findById(feedbackId)
                 .map(f -> f.getUser() != null && f.getUser().getEmail().equalsIgnoreCase(auth.getName()))
+                .orElse(false);
+    }
+
+    public boolean isMedicationReminderOwner(Long reminderId, Authentication auth) {
+        if (reminderId == null || auth == null || !auth.isAuthenticated()) {
+            return false;
+        }
+        return medicationReminderRepository.findById(reminderId)
+                .map(r -> r.getPatient() != null &&
+                        r.getPatient().getUser() != null &&
+                        r.getPatient().getUser().getEmail().equalsIgnoreCase(auth.getName()))
                 .orElse(false);
     }
 }
