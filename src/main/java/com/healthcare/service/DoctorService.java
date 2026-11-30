@@ -17,7 +17,7 @@ import java.util.Optional;
  * A Doctor profile is always linked to an existing User account.
  */
 @Service
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class DoctorService {
 
     private final DoctorRepository doctorRepository;

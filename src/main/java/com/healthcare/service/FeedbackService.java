@@ -19,7 +19,7 @@ import java.util.Optional;
  * Enforces one feedback entry per user per doctor.
  */
 @Service
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class FeedbackService {
 
     private final FeedbackRepository feedbackRepository;

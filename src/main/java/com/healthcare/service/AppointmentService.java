@@ -22,7 +22,7 @@ import java.util.Optional;
  * booking → confirming → completing, or cancelling at any stage.
  */
 @Service
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class AppointmentService {
 
     private final AppointmentRepository appointmentRepository;
@@ -80,7 +80,16 @@ public class AppointmentService {
                     "Appointment date and time must be in the future.");
         }
 
-        // 4. Build and save — status defaults to PENDING inside the entity
+        // 4. Check for conflicting appointments
+        List<Status> activeStatuses = List.of(Status.PENDING, Status.CONFIRMED);
+        if (appointmentRepository.existsByDoctorIdAndAppointmentDateTimeAndStatusIn(doctorId, appointmentDateTime, activeStatuses)) {
+            throw new IllegalStateException("Doctor already has an active appointment scheduled at " + appointmentDateTime);
+        }
+        if (appointmentRepository.existsByPatientIdAndAppointmentDateTimeAndStatusIn(patientId, appointmentDateTime, activeStatuses)) {
+            throw new IllegalStateException("Patient already has an active appointment scheduled at " + appointmentDateTime);
+        }
+
+        // 5. Build and save — status defaults to PENDING inside the entity
         Appointment appointment = new Appointment(appointmentDateTime, patient, doctor);
         appointment.setReason(reason);
 
@@ -217,6 +226,16 @@ public class AppointmentService {
         if (newDateTime.isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException(
                     "New appointment date and time must be in the future.");
+        }
+
+        List<Status> activeStatuses = List.of(Status.PENDING, Status.CONFIRMED);
+        if (appointmentRepository.existsByDoctorIdAndAppointmentDateTimeAndStatusInAndIdNot(
+                appointment.getDoctor().getId(), newDateTime, activeStatuses, id)) {
+            throw new IllegalStateException("Doctor already has an active appointment scheduled at " + newDateTime);
+        }
+        if (appointmentRepository.existsByPatientIdAndAppointmentDateTimeAndStatusInAndIdNot(
+                appointment.getPatient().getId(), newDateTime, activeStatuses, id)) {
+            throw new IllegalStateException("Patient already has an active appointment scheduled at " + newDateTime);
         }
 
         appointment.setAppointmentDateTime(newDateTime);

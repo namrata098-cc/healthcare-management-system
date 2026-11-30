@@ -49,7 +49,26 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
      * Useful for checking scheduling conflicts or generating daily reports.
      */
     List<Appointment> findByAppointmentDateTimeBetween(LocalDateTime start, LocalDateTime end);
+
     long countByStatus(Status status);
 
+    /**
+     * Check if a doctor has an active appointment at a specific date/time.
+     */
+    boolean existsByDoctorIdAndAppointmentDateTimeAndStatusIn(Long doctorId, LocalDateTime dateTime, List<Status> statuses);
 
+    /**
+     * Check if a patient has an active appointment at a specific date/time.
+     */
+    boolean existsByPatientIdAndAppointmentDateTimeAndStatusIn(Long patientId, LocalDateTime dateTime, List<Status> statuses);
+
+    /**
+     * Check if a doctor has an active appointment at a specific date/time excluding a specific appointment (for rescheduling).
+     */
+    boolean existsByDoctorIdAndAppointmentDateTimeAndStatusInAndIdNot(Long doctorId, LocalDateTime dateTime, List<Status> statuses, Long id);
+
+    /**
+     * Check if a patient has an active appointment at a specific date/time excluding a specific appointment (for rescheduling).
+     */
+    boolean existsByPatientIdAndAppointmentDateTimeAndStatusInAndIdNot(Long patientId, LocalDateTime dateTime, List<Status> statuses, Long id);
 }

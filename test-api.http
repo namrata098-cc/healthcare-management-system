@@ -1,12 +1,68 @@
+### Register a new Patient (Public Registration)
 POST http://localhost:8080/api/users
-###
-GET http://localhost:8080/api/users/1
 Content-Type: application/json
 
 {
-    "fullName": "Test Admin",
-    "email": "admin@test.com",
-    "password": "Admin@12345",
-    "role": "ADMIN",
-    "phoneNumber": "9876543210"
+  "fullName": "Jane Doe",
+  "email": "jane.doe@example.com",
+  "password": "Password@123",
+  "phoneNumber": "9876543210"
 }
+
+###
+
+### Get User Profile by ID (Authenticated as Owner or Admin)
+GET http://localhost:8080/api/users/1
+Authorization: Basic jane.doe@example.com Password@123
+
+###
+
+### Admin - List All Users
+GET http://localhost:8080/api/users
+Authorization: Basic admin@test.com Admin@123
+
+###
+
+### Create Patient Profile for Registered User
+POST http://localhost:8080/api/patients/user/1
+Authorization: Basic jane.doe@example.com Password@123
+Content-Type: application/json
+
+{
+  "dateOfBirth": "1995-05-15",
+  "gender": "FEMALE",
+  "address": "123 Health Ave, Suite 100",
+  "medicalHistory": "No prior surgeries",
+  "allergies": "Penicillin"
+}
+
+###
+
+### Get Patient Profile by ID
+GET http://localhost:8080/api/patients/1
+Authorization: Basic jane.doe@example.com Password@123
+
+###
+
+### Book an Appointment
+POST http://localhost:8080/api/appointments
+Authorization: Basic jane.doe@example.com Password@123
+Content-Type: application/json
+
+{
+  "patientId": 1,
+  "doctorId": 1,
+  "appointmentDateTime": "2026-12-15T10:00:00",
+  "reason": "Routine Checkup"
+}
+
+###
+
+### Custom Servlet Demonstration Endpoint
+GET http://localhost:8080/servlet-demo
+
+###
+
+### Direct JDBC Report Endpoint (Admin only)
+GET http://localhost:8080/jdbc-report
+Authorization: Basic admin@test.com Admin@123

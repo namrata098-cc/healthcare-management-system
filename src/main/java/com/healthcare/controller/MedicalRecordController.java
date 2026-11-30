@@ -1,9 +1,12 @@
 package com.healthcare.controller;
 
+import com.healthcare.dto.MedicalRecordDTO;
 import com.healthcare.entity.MedicalRecord;
 import com.healthcare.service.MedicalRecordService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,67 +22,79 @@ public class MedicalRecordController {
     }
 
     @PostMapping
-    public ResponseEntity<MedicalRecord> createRecord(
-            @RequestBody CreateRecordRequest request) {
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('DOCTOR') and @securityService.isDoctorOwner(#request.doctorId, authentication))")
+    public ResponseEntity<MedicalRecordDTO.Response> createRecord(
+            @Valid @RequestBody MedicalRecordDTO.CreateRequest request) {
 
-        MedicalRecord record = medicalRecordService.createRecord(
+        MedicalRecord record = new MedicalRecord();
+        record.setDiagnosis(request.getDiagnosis());
+        record.setPrescription(request.getPrescription());
+        record.setLabResults(request.getLabResults());
+        record.setFollowUpNotes(request.getFollowUpNotes());
+
+        MedicalRecord created = medicalRecordService.createRecord(
                 request.getPatientId(),
                 request.getDoctorId(),
                 request.getAppointmentId(),
-                request.getRecord()
+                record
         );
 
-        return new ResponseEntity<>(record, HttpStatus.CREATED);
+        return new ResponseEntity<>(MedicalRecordDTO.Response.fromEntity(created), HttpStatus.CREATED);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<MedicalRecord> getRecordById(@PathVariable Long id) {
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isMedicalRecordViewer(#id, authentication)")
+    public ResponseEntity<MedicalRecordDTO.Response> getRecordById(@PathVariable Long id) {
         return medicalRecordService.findById(id)
+                .map(MedicalRecordDTO.Response::fromEntity)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/patient/{patientId}")
-    public ResponseEntity<List<MedicalRecord>> getPatientRecords(
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR') or @securityService.isPatientOwner(#patientId, authentication)")
+    public ResponseEntity<List<MedicalRecordDTO.Response>> getPatientRecords(
             @PathVariable Long patientId) {
 
-        return ResponseEntity.ok(
-                medicalRecordService.findByPatient(patientId)
-        );
+        List<MedicalRecord> records = medicalRecordService.findByPatient(patientId);
+        return ResponseEntity.ok(records.stream().map(MedicalRecordDTO.Response::fromEntity).toList());
     }
 
     @GetMapping("/doctor/{doctorId}")
-    public ResponseEntity<List<MedicalRecord>> getDoctorRecords(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isDoctorOwner(#doctorId, authentication)")
+    public ResponseEntity<List<MedicalRecordDTO.Response>> getDoctorRecords(
             @PathVariable Long doctorId) {
 
-        return ResponseEntity.ok(
-                medicalRecordService.findByDoctor(doctorId)
-        );
+        List<MedicalRecord> records = medicalRecordService.findByDoctor(doctorId);
+        return ResponseEntity.ok(records.stream().map(MedicalRecordDTO.Response::fromEntity).toList());
     }
 
     @GetMapping("/appointment/{appointmentId}")
-    public ResponseEntity<MedicalRecord> getRecordByAppointment(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isAppointmentParticipant(#appointmentId, authentication)")
+    public ResponseEntity<MedicalRecordDTO.Response> getRecordByAppointment(
             @PathVariable Long appointmentId) {
 
         return medicalRecordService.findByAppointment(appointmentId)
+                .map(MedicalRecordDTO.Response::fromEntity)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/patient/{patientId}/doctor/{doctorId}")
-    public ResponseEntity<List<MedicalRecord>> getRecordsByPatientAndDoctor(
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('DOCTOR') and @securityService.isDoctorOwner(#doctorId, authentication)) or (hasRole('PATIENT') and @securityService.isPatientOwner(#patientId, authentication))")
+    public ResponseEntity<List<MedicalRecordDTO.Response>> getRecordsByPatientAndDoctor(
             @PathVariable Long patientId,
             @PathVariable Long doctorId) {
 
-        return ResponseEntity.ok(
-                medicalRecordService.findByPatientAndDoctor(patientId, doctorId)
-        );
+        List<MedicalRecord> records = medicalRecordService.findByPatientAndDoctor(patientId, doctorId);
+        return ResponseEntity.ok(records.stream().map(MedicalRecordDTO.Response::fromEntity).toList());
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<MedicalRecord> updateRecord(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isMedicalRecordDoctor(#id, authentication)")
+    public ResponseEntity<MedicalRecordDTO.Response> updateRecord(
             @PathVariable Long id,
-            @RequestBody UpdateRecordRequest request) {
+            @Valid @RequestBody MedicalRecordDTO.UpdateRequest request) {
 
         MedicalRecord updatedRecord = medicalRecordService.updateRecord(
                 id,
@@ -89,92 +104,20 @@ public class MedicalRecordController {
                 request.getFollowUpNotes()
         );
 
-        return ResponseEntity.ok(updatedRecord);
+        return ResponseEntity.ok(MedicalRecordDTO.Response.fromEntity(updatedRecord));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteRecord(@PathVariable Long id) {
         medicalRecordService.deleteRecord(id);
         return ResponseEntity.noContent().build();
     }
 
-    public static class CreateRecordRequest {
-
-        private Long patientId;
-        private Long doctorId;
-        private Long appointmentId;
-        private MedicalRecord record;
-
-        public Long getPatientId() {
-            return patientId;
-        }
-
-        public void setPatientId(Long patientId) {
-            this.patientId = patientId;
-        }
-
-        public Long getDoctorId() {
-            return doctorId;
-        }
-
-        public void setDoctorId(Long doctorId) {
-            this.doctorId = doctorId;
-        }
-
-        public Long getAppointmentId() {
-            return appointmentId;
-        }
-
-        public void setAppointmentId(Long appointmentId) {
-            this.appointmentId = appointmentId;
-        }
-
-        public MedicalRecord getRecord() {
-            return record;
-        }
-
-        public void setRecord(MedicalRecord record) {
-            this.record = record;
-        }
+    // Retained for backward compatibility
+    public static class CreateRecordRequest extends MedicalRecordDTO.CreateRequest {
     }
 
-    public static class UpdateRecordRequest {
-
-        private String diagnosis;
-        private String prescription;
-        private String labResults;
-        private String followUpNotes;
-
-        public String getDiagnosis() {
-            return diagnosis;
-        }
-
-        public void setDiagnosis(String diagnosis) {
-            this.diagnosis = diagnosis;
-        }
-
-        public String getPrescription() {
-            return prescription;
-        }
-
-        public void setPrescription(String prescription) {
-            this.prescription = prescription;
-        }
-
-        public String getLabResults() {
-            return labResults;
-        }
-
-        public void setLabResults(String labResults) {
-            this.labResults = labResults;
-        }
-
-        public String getFollowUpNotes() {
-            return followUpNotes;
-        }
-
-        public void setFollowUpNotes(String followUpNotes) {
-            this.followUpNotes = followUpNotes;
-        }
+    public static class UpdateRecordRequest extends MedicalRecordDTO.UpdateRequest {
     }
 }

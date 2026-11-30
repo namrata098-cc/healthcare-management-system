@@ -22,7 +22,7 @@ import java.util.Optional;
  * it to the appointment that produced it.
  */
 @Service
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class MedicalRecordService {
 
     private final MedicalRecordRepository medicalRecordRepository;

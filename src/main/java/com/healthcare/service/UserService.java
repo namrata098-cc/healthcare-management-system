@@ -4,6 +4,8 @@ import com.healthcare.entity.User;
 import com.healthcare.entity.User.Role;
 import com.healthcare.repository.UserRepository;
  
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +21,7 @@ import java.util.Optional;
  * if anything fails, all changes are rolled back automatically.
  */
 @Service
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class UserService {
 
     // Spring injects the repository automatically via constructor injection.
@@ -42,15 +44,26 @@ public class UserService {
      * NOTE: Password encoding (BCrypt) will be added when Security is wired up.
      * For now the raw password is stored — do NOT use in production as-is.
      */
-   public User registerUser(User user) {
-    if (userRepository.existsByEmail(user.getEmail())) {
-        throw new IllegalArgumentException(
-                "Email already registered: " + user.getEmail());
-    }
+    public User registerUser(User user) {
+        if (userRepository.existsByEmail(user.getEmail())) {
+            throw new IllegalArgumentException(
+                    "Email already registered: " + user.getEmail());
+        }
 
-    user.setPassword(passwordEncoder.encode(user.getPassword()));
-    return userRepository.save(user);
-}
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = authentication != null && authentication.isAuthenticated() &&
+                authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+
+        // Default role to PATIENT if not specified
+        if (user.getRole() == null) {
+            user.setRole(Role.PATIENT);
+        } else if (user.getRole() != Role.PATIENT && !isAdmin) {
+            throw new SecurityException("Public registration cannot assign privileged roles: " + user.getRole());
+        }
+
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
+        return userRepository.save(user);
+    }
 
     // ---------------------------------------------------------------
     // Read

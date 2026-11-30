@@ -1,10 +1,13 @@
 package com.healthcare.controller;
 
+import com.healthcare.dto.AppointmentDTO;
 import com.healthcare.entity.Appointment;
 import com.healthcare.entity.Appointment.Status;
 import com.healthcare.service.AppointmentService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -21,8 +24,9 @@ public class AppointmentController {
     }
 
     @PostMapping
-    public ResponseEntity<Appointment> bookAppointment(
-            @RequestBody BookAppointmentRequest request) {
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isPatientOwner(#request.patientId, authentication)")
+    public ResponseEntity<AppointmentDTO.Response> bookAppointment(
+            @Valid @RequestBody AppointmentDTO.BookRequest request) {
 
         Appointment appointment = appointmentService.bookAppointment(
                 request.getPatientId(),
@@ -31,164 +35,114 @@ public class AppointmentController {
                 request.getReason()
         );
 
-        return new ResponseEntity<>(appointment, HttpStatus.CREATED);
+        return new ResponseEntity<>(AppointmentDTO.Response.fromEntity(appointment), HttpStatus.CREATED);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Appointment> getAppointmentById(@PathVariable Long id) {
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isAppointmentParticipant(#id, authentication)")
+    public ResponseEntity<AppointmentDTO.Response> getAppointmentById(@PathVariable Long id) {
         return appointmentService.findById(id)
+                .map(AppointmentDTO.Response::fromEntity)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/patient/{patientId}")
-    public ResponseEntity<List<Appointment>> getPatientAppointments(
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR') or @securityService.isPatientOwner(#patientId, authentication)")
+    public ResponseEntity<List<AppointmentDTO.Response>> getPatientAppointments(
             @PathVariable Long patientId,
             @RequestParam(required = false) Status status) {
 
+        List<Appointment> appointments;
         if (status != null) {
-            return ResponseEntity.ok(
-                    appointmentService.findByPatientAndStatus(patientId, status)
-            );
+            appointments = appointmentService.findByPatientAndStatus(patientId, status);
+        } else {
+            appointments = appointmentService.findByPatient(patientId);
         }
 
-        return ResponseEntity.ok(
-                appointmentService.findByPatient(patientId)
-        );
+        return ResponseEntity.ok(appointments.stream().map(AppointmentDTO.Response::fromEntity).toList());
     }
 
     @GetMapping("/doctor/{doctorId}")
-    public ResponseEntity<List<Appointment>> getDoctorAppointments(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isDoctorOwner(#doctorId, authentication)")
+    public ResponseEntity<List<AppointmentDTO.Response>> getDoctorAppointments(
             @PathVariable Long doctorId,
             @RequestParam(required = false) Status status) {
 
+        List<Appointment> appointments;
         if (status != null) {
-            return ResponseEntity.ok(
-                    appointmentService.findByDoctorAndStatus(doctorId, status)
-            );
+            appointments = appointmentService.findByDoctorAndStatus(doctorId, status);
+        } else {
+            appointments = appointmentService.findByDoctor(doctorId);
         }
 
-        return ResponseEntity.ok(
-                appointmentService.findByDoctor(doctorId)
-        );
+        return ResponseEntity.ok(appointments.stream().map(AppointmentDTO.Response::fromEntity).toList());
     }
 
     @GetMapping("/date-range")
-    public ResponseEntity<List<Appointment>> getAppointmentsByDateRange(
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR')")
+    public ResponseEntity<List<AppointmentDTO.Response>> getAppointmentsByDateRange(
             @RequestParam LocalDateTime start,
             @RequestParam LocalDateTime end) {
 
-        return ResponseEntity.ok(
-                appointmentService.findByDateRange(start, end)
-        );
+        List<Appointment> appointments = appointmentService.findByDateRange(start, end);
+        return ResponseEntity.ok(appointments.stream().map(AppointmentDTO.Response::fromEntity).toList());
     }
 
     @PutMapping("/{id}/confirm")
-    public ResponseEntity<Appointment> confirmAppointment(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isAppointmentDoctor(#id, authentication)")
+    public ResponseEntity<AppointmentDTO.Response> confirmAppointment(
             @PathVariable Long id) {
 
-        return ResponseEntity.ok(
-                appointmentService.confirmAppointment(id)
-        );
+        Appointment appointment = appointmentService.confirmAppointment(id);
+        return ResponseEntity.ok(AppointmentDTO.Response.fromEntity(appointment));
     }
 
     @PutMapping("/{id}/complete")
-    public ResponseEntity<Appointment> completeAppointment(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isAppointmentDoctor(#id, authentication)")
+    public ResponseEntity<AppointmentDTO.Response> completeAppointment(
             @PathVariable Long id) {
 
-        return ResponseEntity.ok(
-                appointmentService.completeAppointment(id)
-        );
+        Appointment appointment = appointmentService.completeAppointment(id);
+        return ResponseEntity.ok(AppointmentDTO.Response.fromEntity(appointment));
     }
 
     @PutMapping("/{id}/cancel")
-    public ResponseEntity<Appointment> cancelAppointment(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isAppointmentParticipant(#id, authentication)")
+    public ResponseEntity<AppointmentDTO.Response> cancelAppointment(
             @PathVariable Long id) {
 
-        return ResponseEntity.ok(
-                appointmentService.cancelAppointment(id)
-        );
+        Appointment appointment = appointmentService.cancelAppointment(id);
+        return ResponseEntity.ok(AppointmentDTO.Response.fromEntity(appointment));
     }
 
     @PutMapping("/{id}/reschedule")
-    public ResponseEntity<Appointment> rescheduleAppointment(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isAppointmentParticipant(#id, authentication)")
+    public ResponseEntity<AppointmentDTO.Response> rescheduleAppointment(
             @PathVariable Long id,
-            @RequestBody RescheduleAppointmentRequest request) {
+            @Valid @RequestBody AppointmentDTO.RescheduleRequest request) {
 
-        return ResponseEntity.ok(
-                appointmentService.rescheduleAppointment(
-                        id,
-                        request.getNewDateTime(),
-                        request.getNotes()
-                )
+        Appointment appointment = appointmentService.rescheduleAppointment(
+                id,
+                request.getNewDateTime(),
+                request.getNotes()
         );
+
+        return ResponseEntity.ok(AppointmentDTO.Response.fromEntity(appointment));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteAppointment(@PathVariable Long id) {
         appointmentService.deleteAppointment(id);
         return ResponseEntity.noContent().build();
     }
 
-    public static class BookAppointmentRequest {
-
-        private Long patientId;
-        private Long doctorId;
-        private LocalDateTime appointmentDateTime;
-        private String reason;
-
-        public Long getPatientId() {
-            return patientId;
-        }
-
-        public void setPatientId(Long patientId) {
-            this.patientId = patientId;
-        }
-
-        public Long getDoctorId() {
-            return doctorId;
-        }
-
-        public void setDoctorId(Long doctorId) {
-            this.doctorId = doctorId;
-        }
-
-        public LocalDateTime getAppointmentDateTime() {
-            return appointmentDateTime;
-        }
-
-        public void setAppointmentDateTime(LocalDateTime appointmentDateTime) {
-            this.appointmentDateTime = appointmentDateTime;
-        }
-
-        public String getReason() {
-            return reason;
-        }
-
-        public void setReason(String reason) {
-            this.reason = reason;
-        }
+    // Retained for backward compatibility
+    public static class BookAppointmentRequest extends AppointmentDTO.BookRequest {
     }
 
-    public static class RescheduleAppointmentRequest {
-
-        private LocalDateTime newDateTime;
-        private String notes;
-
-        public LocalDateTime getNewDateTime() {
-            return newDateTime;
-        }
-
-        public void setNewDateTime(LocalDateTime newDateTime) {
-            this.newDateTime = newDateTime;
-        }
-
-        public String getNotes() {
-            return notes;
-        }
-
-        public void setNotes(String notes) {
-            this.notes = notes;
-        }
+    public static class RescheduleAppointmentRequest extends AppointmentDTO.RescheduleRequest {
     }
 }
+

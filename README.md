@@ -46,6 +46,7 @@ The Healthcare Management System is a web-based application developed using Java
 
    ```bash
    mvn spring-boot:run
+   
    ```
 
 6. Open `http://localhost:8080` in your browser.

@@ -1,11 +1,13 @@
 package com.healthcare.controller;
 
+import com.healthcare.dto.UserDTO;
 import com.healthcare.entity.User;
 import com.healthcare.entity.User.Role;
 import com.healthcare.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,49 +23,47 @@ public class UserController {
     }
 
     @PostMapping
-    public ResponseEntity<User> registerUser(@Valid @RequestBody User user) {
+    public ResponseEntity<UserDTO.Response> registerUser(@Valid @RequestBody UserDTO.RegistrationRequest request) {
+        User user = new User(request.getFullName(), request.getEmail(), request.getPassword(), request.getRole());
+        user.setPhoneNumber(request.getPhoneNumber());
         User createdUser = userService.registerUser(user);
-        return new ResponseEntity<>(createdUser, HttpStatus.CREATED);
+        return new ResponseEntity<>(UserDTO.Response.fromEntity(createdUser), HttpStatus.CREATED);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable Long id) {
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isCurrentUser(#id, authentication)")
+    public ResponseEntity<UserDTO.Response> getUserById(@PathVariable Long id) {
         return userService.findById(id)
+                .map(UserDTO.Response::fromEntity)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping
-    public ResponseEntity<List<User>> getAllUsers(@RequestParam(required = false) Role role) {
-        if (role != null) {
-            return ResponseEntity.ok(userService.findByRole(role));
-        }
-        return ResponseEntity.ok(userService.findAllUsers());
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<UserDTO.Response>> getAllUsers(@RequestParam(required = false) Role role) {
+        List<User> users = (role != null) ? userService.findByRole(role) : userService.findAllUsers();
+        return ResponseEntity.ok(users.stream().map(UserDTO.Response::fromEntity).toList());
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<User> updateUserProfile(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isCurrentUser(#id, authentication)")
+    public ResponseEntity<UserDTO.Response> updateUserProfile(
             @PathVariable Long id,
-            @RequestBody UpdateUserRequest request) {
+            @Valid @RequestBody UserDTO.UpdateRequest request) {
         User updatedUser = userService.updateUserProfile(id, request.getFullName(), request.getPhoneNumber());
-        return ResponseEntity.ok(updatedUser);
+        return ResponseEntity.ok(UserDTO.Response.fromEntity(updatedUser));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }
 
-    // Simple inner class for update requests
-    public static class UpdateUserRequest {
-        private String fullName;
-        private String phoneNumber;
-
-        public String getFullName() { return fullName; }
-        public void setFullName(String fullName) { this.fullName = fullName; }
-
-        public String getPhoneNumber() { return phoneNumber; }
-        public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+    // Retained for backward compatibility
+    public static class UpdateUserRequest extends UserDTO.UpdateRequest {
     }
 }
+

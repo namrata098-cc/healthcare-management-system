@@ -1,9 +1,12 @@
 package com.healthcare.controller;
 
+import com.healthcare.dto.DoctorDTO;
 import com.healthcare.entity.Doctor;
 import com.healthcare.service.DoctorService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,58 +22,65 @@ public class DoctorController {
     }
 
     @PostMapping("/user/{userId}")
-    public ResponseEntity<Doctor> createDoctorProfile(
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<DoctorDTO.Response> createDoctorProfile(
             @PathVariable Long userId,
-            @RequestBody Doctor doctor) {
+            @Valid @RequestBody DoctorDTO.CreateRequest request) {
+
+        Doctor doctor = new Doctor();
+        doctor.setSpecialization(request.getSpecialization());
+        doctor.setQualification(request.getQualification());
+        doctor.setExperienceYears(request.getExperienceYears());
+        doctor.setConsultationFee(request.getConsultationFee());
+        doctor.setAvailable(request.isAvailable());
 
         Doctor createdDoctor = doctorService.createDoctorProfile(userId, doctor);
-        return new ResponseEntity<>(createdDoctor, HttpStatus.CREATED);
+        return new ResponseEntity<>(DoctorDTO.Response.fromEntity(createdDoctor), HttpStatus.CREATED);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Doctor> getDoctorById(@PathVariable Long id) {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<DoctorDTO.Response> getDoctorById(@PathVariable Long id) {
         return doctorService.findById(id)
+                .map(DoctorDTO.Response::fromEntity)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/user/{userId}")
-    public ResponseEntity<Doctor> getDoctorByUserId(@PathVariable Long userId) {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<DoctorDTO.Response> getDoctorByUserId(@PathVariable Long userId) {
         return doctorService.findByUserId(userId)
+                .map(DoctorDTO.Response::fromEntity)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping
-    public ResponseEntity<List<Doctor>> getDoctors(
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<List<DoctorDTO.Response>> getDoctors(
             @RequestParam(required = false) String specialization,
             @RequestParam(required = false) Boolean available) {
 
+        List<Doctor> doctors;
         if (specialization != null && available != null && available) {
-            return ResponseEntity.ok(
-                    doctorService.findAvailableBySpecialization(specialization)
-            );
+            doctors = doctorService.findAvailableBySpecialization(specialization);
+        } else if (specialization != null) {
+            doctors = doctorService.findBySpecialization(specialization);
+        } else if (available != null && available) {
+            doctors = doctorService.findAvailableDoctors();
+        } else {
+            doctors = doctorService.findAllDoctors();
         }
 
-        if (specialization != null) {
-            return ResponseEntity.ok(
-                    doctorService.findBySpecialization(specialization)
-            );
-        }
-
-        if (available != null && available) {
-            return ResponseEntity.ok(
-                    doctorService.findAvailableDoctors()
-            );
-        }
-
-        return ResponseEntity.ok(doctorService.findAllDoctors());
+        return ResponseEntity.ok(doctors.stream().map(DoctorDTO.Response::fromEntity).toList());
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Doctor> updateDoctorProfile(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isDoctorOwner(#id, authentication)")
+    public ResponseEntity<DoctorDTO.Response> updateDoctorProfile(
             @PathVariable Long id,
-            @RequestBody UpdateDoctorRequest request) {
+            @Valid @RequestBody DoctorDTO.UpdateRequest request) {
 
         Doctor updatedDoctor = doctorService.updateDoctorProfile(
                 id,
@@ -80,61 +90,28 @@ public class DoctorController {
                 request.getConsultationFee()
         );
 
-        return ResponseEntity.ok(updatedDoctor);
+        return ResponseEntity.ok(DoctorDTO.Response.fromEntity(updatedDoctor));
     }
 
     @PutMapping("/{id}/availability")
-    public ResponseEntity<Doctor> setAvailability(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isDoctorOwner(#id, authentication)")
+    public ResponseEntity<DoctorDTO.Response> setAvailability(
             @PathVariable Long id,
             @RequestParam boolean available) {
 
         Doctor updatedDoctor = doctorService.setAvailability(id, available);
-        return ResponseEntity.ok(updatedDoctor);
+        return ResponseEntity.ok(DoctorDTO.Response.fromEntity(updatedDoctor));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteDoctorProfile(@PathVariable Long id) {
         doctorService.deleteDoctorProfile(id);
         return ResponseEntity.noContent().build();
     }
 
-    public static class UpdateDoctorRequest {
-
-        private String specialization;
-        private String qualification;
-        private Integer experienceYears;
-        private Double consultationFee;
-
-        public String getSpecialization() {
-            return specialization;
-        }
-
-        public void setSpecialization(String specialization) {
-            this.specialization = specialization;
-        }
-
-        public String getQualification() {
-            return qualification;
-        }
-
-        public void setQualification(String qualification) {
-            this.qualification = qualification;
-        }
-
-        public Integer getExperienceYears() {
-            return experienceYears;
-        }
-
-        public void setExperienceYears(Integer experienceYears) {
-            this.experienceYears = experienceYears;
-        }
-
-        public Double getConsultationFee() {
-            return consultationFee;
-        }
-
-        public void setConsultationFee(Double consultationFee) {
-            this.consultationFee = consultationFee;
-        }
+    // Retained for backward compatibility
+    public static class UpdateDoctorRequest extends DoctorDTO.UpdateRequest {
     }
 }
+

@@ -17,7 +17,7 @@ import java.util.Optional;
  * A Patient profile is always linked to an existing User account.
  */
 @Service
-@Transactional
+@Transactional(rollbackFor = Exception.class)
 public class PatientService {
 
     private final PatientRepository patientRepository;

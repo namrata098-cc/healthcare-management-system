@@ -1,9 +1,12 @@
 package com.healthcare.controller;
 
+import com.healthcare.dto.PatientDTO;
 import com.healthcare.entity.Patient;
 import com.healthcare.service.PatientService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -19,37 +22,52 @@ public class PatientController {
     }
 
     @PostMapping("/user/{userId}")
-    public ResponseEntity<Patient> createPatientProfile(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isCurrentUser(#userId, authentication)")
+    public ResponseEntity<PatientDTO.Response> createPatientProfile(
             @PathVariable Long userId,
-            @RequestBody Patient patient) {
+            @Valid @RequestBody PatientDTO.CreateRequest request) {
+
+        Patient patient = new Patient();
+        patient.setDateOfBirth(request.getDateOfBirth());
+        patient.setGender(request.getGender());
+        patient.setAddress(request.getAddress());
+        patient.setMedicalHistory(request.getMedicalHistory());
+        patient.setAllergies(request.getAllergies());
 
         Patient createdPatient = patientService.createPatientProfile(userId, patient);
-        return new ResponseEntity<>(createdPatient, HttpStatus.CREATED);
+        return new ResponseEntity<>(PatientDTO.Response.fromEntity(createdPatient), HttpStatus.CREATED);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Patient> getPatientById(@PathVariable Long id) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR') or @securityService.isPatientOwner(#id, authentication)")
+    public ResponseEntity<PatientDTO.Response> getPatientById(@PathVariable Long id) {
         return patientService.findById(id)
+                .map(PatientDTO.Response::fromEntity)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/user/{userId}")
-    public ResponseEntity<Patient> getPatientByUserId(@PathVariable Long userId) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR') or @securityService.isCurrentUser(#userId, authentication)")
+    public ResponseEntity<PatientDTO.Response> getPatientByUserId(@PathVariable Long userId) {
         return patientService.findByUserId(userId)
+                .map(PatientDTO.Response::fromEntity)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping
-    public ResponseEntity<List<Patient>> getAllPatients() {
-        return ResponseEntity.ok(patientService.findAllPatients());
+    @PreAuthorize("hasAnyRole('ADMIN', 'DOCTOR')")
+    public ResponseEntity<List<PatientDTO.Response>> getAllPatients() {
+        List<Patient> patients = patientService.findAllPatients();
+        return ResponseEntity.ok(patients.stream().map(PatientDTO.Response::fromEntity).toList());
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Patient> updatePatientProfile(
+    @PreAuthorize("hasRole('ADMIN') or @securityService.isPatientOwner(#id, authentication)")
+    public ResponseEntity<PatientDTO.Response> updatePatientProfile(
             @PathVariable Long id,
-            @RequestBody UpdatePatientRequest request) {
+            @Valid @RequestBody PatientDTO.UpdateRequest request) {
 
         Patient updatedPatient = patientService.updatePatientProfile(
                 id,
@@ -58,43 +76,18 @@ public class PatientController {
                 request.getAllergies()
         );
 
-        return ResponseEntity.ok(updatedPatient);
+        return ResponseEntity.ok(PatientDTO.Response.fromEntity(updatedPatient));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deletePatientProfile(@PathVariable Long id) {
         patientService.deletePatientProfile(id);
         return ResponseEntity.noContent().build();
     }
 
-    public static class UpdatePatientRequest {
-
-        private String address;
-        private String medicalHistory;
-        private String allergies;
-
-        public String getAddress() {
-            return address;
-        }
-
-        public void setAddress(String address) {
-            this.address = address;
-        }
-
-        public String getMedicalHistory() {
-            return medicalHistory;
-        }
-
-        public void setMedicalHistory(String medicalHistory) {
-            this.medicalHistory = medicalHistory;
-        }
-
-        public String getAllergies() {
-            return allergies;
-        }
-
-        public void setAllergies(String allergies) {
-            this.allergies = allergies;
-        }
+    // Retained for backward compatibility
+    public static class UpdatePatientRequest extends PatientDTO.UpdateRequest {
     }
 }
+
