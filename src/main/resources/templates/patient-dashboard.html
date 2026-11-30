@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Patient Dashboard - Healthcare Management System</title>
+    <title>Patient Portal - MediCare</title>
     <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
 </head>
 <body>
@@ -11,8 +11,7 @@
         <!-- Sidebar Navigation -->
         <aside class="sidebar">
             <div class="sidebar-brand">
-                <div class="brand-icon">🏥</div>
-                <span>MediCare Plus</span>
+                <img th:src="@{/images/logo-light.svg}" src="/images/logo-light.svg" alt="MediCare Logo" style="height: 30px; width: auto;" />
             </div>
             <nav class="sidebar-nav">
                 <a href="#overview" class="nav-link active">
@@ -42,7 +41,7 @@
         <div class="main-wrapper">
             <!-- Topbar Header -->
             <header class="topbar">
-                <h1 class="topbar-title">Healthcare Management System</h1>
+                <h1 class="topbar-title">MediCare Patient Portal</h1>
                 <div class="topbar-actions">
                     <span class="user-pill" th:if="${currentUser != null}">
                         <span class="user-dot"></span>
@@ -130,7 +129,7 @@
                                 <textarea id="instructions" class="form-control" rows="2" placeholder="e.g. Take with a full glass of water. Avoid taking before bedtime."></textarea>
                             </div>
                             <div style="display: flex; gap: 0.75rem;">
-                                <button type="submit" class="btn btn-primary">Save Medication</button>
+                                <button type="submit" id="btnSaveMed" class="btn btn-primary">Save Medication</button>
                                 <button type="button" class="btn btn-outline" onclick="toggleMedForm()">Cancel</button>
                             </div>
                         </form>
@@ -254,6 +253,10 @@
         </div>
     </div>
 
+    <!-- CSRF Token Meta/Inputs for AJAX -->
+    <input type="hidden" id="csrfToken" th:if="${_csrf != null}" th:value="${_csrf.token}" />
+    <input type="hidden" id="csrfHeader" th:if="${_csrf != null}" th:value="${_csrf.headerName}" />
+
     <script th:inline="javascript">
         /*<![CDATA[*/
         const patientId = /*[[${patient != null ? patient.id : null}]]*/ null;
@@ -261,7 +264,11 @@
         function toggleMedForm() {
             const form = document.getElementById('medFormContainer');
             if (form) {
-                form.style.display = (form.style.display === 'none' || form.style.display === '') ? 'block' : 'none';
+                const isHidden = (form.style.display === 'none' || form.style.display === '');
+                form.style.display = isHidden ? 'block' : 'none';
+                if (isHidden) {
+                    document.getElementById('medName').focus();
+                }
             }
         }
 
@@ -271,14 +278,17 @@
                 box.className = 'alert ' + (isSuccess ? 'alert-success' : 'alert-error');
                 box.innerText = msg;
                 box.style.display = 'block';
+                box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 setTimeout(() => { box.style.display = 'none'; }, 5000);
             }
         }
 
         async function submitMedReminder(event) {
             event.preventDefault();
+            const btnSave = document.getElementById('btnSaveMed');
+
             if (!patientId) {
-                showAlert('Patient profile not linked. Cannot add reminders.', false);
+                showAlert('Patient profile not linked or loaded. Please refresh the page.', false);
                 return;
             }
 
@@ -291,29 +301,51 @@
             }
 
             const payload = {
-                medicationName: document.getElementById('medName').value,
-                dosage: document.getElementById('dosage').value,
-                schedule: document.getElementById('schedule').value,
+                medicationName: document.getElementById('medName').value.trim(),
+                dosage: document.getElementById('dosage').value.trim(),
+                schedule: document.getElementById('schedule').value.trim(),
                 startDate: startDate,
                 endDate: endDate,
-                instructions: document.getElementById('instructions').value || null
+                instructions: document.getElementById('instructions').value.trim() || null
             };
+
+            const csrfTokenElem = document.getElementById('csrfToken');
+            const csrfHeaderElem = document.getElementById('csrfHeader');
+            const headers = { 'Content-Type': 'application/json' };
+            if (csrfTokenElem && csrfHeaderElem && csrfTokenElem.value) {
+                headers[csrfHeaderElem.value] = csrfTokenElem.value;
+            }
+
+            btnSave.disabled = true;
+            btnSave.innerText = 'Saving...';
 
             try {
                 const response = await fetch('/api/medication-reminders/patient/' + patientId, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: headers,
                     body: JSON.stringify(payload)
                 });
 
                 if (response.ok) {
-                    window.location.reload();
+                    showAlert('Medication reminder saved successfully!', true);
+                    document.getElementById('medReminderForm').reset();
+                    toggleMedForm();
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 600);
                 } else {
                     const data = await response.json();
-                    showAlert(data.message || 'Failed to save medication reminder.', false);
+                    let errMsg = data.message || 'Failed to save medication reminder.';
+                    if (data.fieldErrors) {
+                        errMsg = Object.values(data.fieldErrors).join(', ');
+                    }
+                    showAlert(errMsg, false);
                 }
             } catch (err) {
                 showAlert('Network error: ' + err.message, false);
+            } finally {
+                btnSave.disabled = false;
+                btnSave.innerText = 'Save Medication';
             }
         }
 
@@ -322,13 +354,24 @@
                 return;
             }
 
+            const csrfTokenElem = document.getElementById('csrfToken');
+            const csrfHeaderElem = document.getElementById('csrfHeader');
+            const headers = {};
+            if (csrfTokenElem && csrfHeaderElem && csrfTokenElem.value) {
+                headers[csrfHeaderElem.value] = csrfTokenElem.value;
+            }
+
             try {
                 const response = await fetch('/api/medication-reminders/' + id, {
-                    method: 'DELETE'
+                    method: 'DELETE',
+                    headers: headers
                 });
 
                 if (response.ok) {
-                    window.location.reload();
+                    showAlert('Medication reminder removed.', true);
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 500);
                 } else {
                     showAlert('Failed to delete medication reminder.', false);
                 }

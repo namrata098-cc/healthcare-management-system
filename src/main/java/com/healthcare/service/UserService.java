@@ -24,14 +24,16 @@ import java.util.Optional;
 @Transactional(rollbackFor = Exception.class)
 public class UserService {
 
-    // Spring injects the repository automatically via constructor injection.
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final com.healthcare.repository.PatientRepository patientRepository;
 
-   public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
-    this.userRepository = userRepository;
-    this.passwordEncoder = passwordEncoder;
-}
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                       com.healthcare.repository.PatientRepository patientRepository) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.patientRepository = patientRepository;
+    }
 
     // ---------------------------------------------------------------
     // Create
@@ -40,9 +42,6 @@ public class UserService {
     /**
      * Register a new user.
      * Throws an exception if the email address is already taken.
-     *
-     * NOTE: Password encoding (BCrypt) will be added when Security is wired up.
-     * For now the raw password is stored — do NOT use in production as-is.
      */
     public User registerUser(User user) {
         if (userRepository.existsByEmail(user.getEmail())) {
@@ -62,7 +61,16 @@ public class UserService {
         }
 
         user.setPassword(passwordEncoder.encode(user.getPassword()));
-        return userRepository.save(user);
+        User savedUser = userRepository.save(user);
+
+        // If registered as PATIENT, ensure linked Patient profile exists
+        if (savedUser.getRole() == Role.PATIENT && !patientRepository.existsByUserId(savedUser.getId())) {
+            com.healthcare.entity.Patient patient = new com.healthcare.entity.Patient();
+            patient.setUser(savedUser);
+            patientRepository.save(patient);
+        }
+
+        return savedUser;
     }
 
     // ---------------------------------------------------------------

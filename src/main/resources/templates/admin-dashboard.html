@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard - Healthcare Management System</title>
+    <title>Admin Console - MediCare</title>
     <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
 </head>
 <body>
@@ -11,8 +11,7 @@
         <!-- Sidebar Navigation -->
         <aside class="sidebar">
             <div class="sidebar-brand">
-                <div class="brand-icon">🏥</div>
-                <span>MediCare Admin</span>
+                <img th:src="@{/images/logo-light.svg}" src="/images/logo-light.svg" alt="MediCare Logo" style="height: 30px; width: auto;" />
             </div>
             <nav class="sidebar-nav">
                 <a href="#overview" class="nav-link active">
@@ -46,7 +45,7 @@
         <div class="main-wrapper">
             <!-- Topbar Header -->
             <header class="topbar">
-                <h1 class="topbar-title">Healthcare Management System</h1>
+                <h1 class="topbar-title">MediCare Admin Console</h1>
                 <div class="topbar-actions">
                     <span class="user-pill">
                         <span class="user-dot"></span>

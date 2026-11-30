@@ -143,17 +143,14 @@ public class DashboardController {
         User user = userRepository.findByEmail(email).orElse(null);
         if (user != null) {
             model.addAttribute("currentUser", user);
-            Patient patient = patientService.findByUserId(user.getId()).orElse(null);
-            if (patient != null) {
-                model.addAttribute("patient", patient);
-                model.addAttribute("medicationReminders", medicationReminderService.findByPatient(patient.getId()));
-                model.addAttribute("upcomingFollowUps", appointmentService.findUpcomingFollowUpsByPatient(patient.getId(), null));
-                model.addAttribute("timelineEvents", healthTimelineService.getPatientTimeline(patient.getId()));
-            } else {
-                model.addAttribute("medicationReminders", Collections.emptyList());
-                model.addAttribute("upcomingFollowUps", Collections.emptyList());
-                model.addAttribute("timelineEvents", Collections.emptyList());
-            }
+            Patient patient = patientService.findByUserId(user.getId()).orElseGet(() -> {
+                Patient newPatient = new Patient(user);
+                return patientService.createPatientProfile(user.getId(), newPatient);
+            });
+            model.addAttribute("patient", patient);
+            model.addAttribute("medicationReminders", medicationReminderService.findByPatient(patient.getId()));
+            model.addAttribute("upcomingFollowUps", appointmentService.findUpcomingFollowUpsByPatient(patient.getId(), null));
+            model.addAttribute("timelineEvents", healthTimelineService.getPatientTimeline(patient.getId()));
         }
         return "patient-dashboard";
     }

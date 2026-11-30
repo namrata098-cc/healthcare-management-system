@@ -3,17 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Healthcare Management System</title>
+    <title>Sign In - MediCare</title>
     <link rel="stylesheet" th:href="@{/css/style.css}" href="/css/style.css">
 </head>
 <body class="auth-page">
 
     <div class="auth-card">
         <div class="auth-header">
-            <div class="brand-icon">🏥</div>
-            <h1>Healthcare Management System</h1>
+            <div style="margin-bottom: 0.85rem; display: flex; justify-content: center;">
+                <img th:src="@{/images/logo.svg}" src="/images/logo.svg" alt="MediCare Logo" style="height: 38px; width: auto;" />
+            </div>
+            <h1>MediCare</h1>
             <p th:if="${signInOnly}">Sign in to access your healthcare portal</p>
-            <p th:unless="${signInOnly}">Access your healthcare portal or register a new patient account</p>
+            <p th:unless="${signInOnly}">Access your MediCare portal or register a new patient account</p>
         </div>
 
         <!-- Auth Navigation Tabs: registration tab hidden in sign-in-only mode -->

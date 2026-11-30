@@ -95,7 +95,7 @@ a:hover {
 }
 
 .sidebar-brand {
-    padding: 1.5rem 1.25rem;
+    padding: 1.25rem 1.25rem;
     font-size: 1.15rem;
     font-weight: 700;
     display: flex;
@@ -103,6 +103,23 @@ a:hover {
     gap: 0.6rem;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     color: #ffffff;
+}
+
+.brand-logo-img {
+    height: 32px;
+    width: auto;
+    display: block;
+}
+
+.brand-logo-icon {
+    width: 32px;
+    height: 32px;
+    background: linear-gradient(135deg, var(--secondary), var(--primary));
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.12);
 }
 
 .brand-icon {
